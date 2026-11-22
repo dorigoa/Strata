@@ -1,5 +1,11 @@
 # Strata su 2× Intel Arc Pro B70 — percorso Terminal (nativo, senza Docker)
 
+## Foundamental installation of strata control system
+Execute:
+```bash
+curl -fsSL --connect-timeout 15 --max-time 120 https://github.com/Niko1221/Strata/releases/latest/download/install.sh -o install.sh && sh install.sh
+```
+
 Stato: 2026-11-19. Engine 0.1.62 `linux-x86_64-sycl`, Terminal 0.2.16 / Control 0.1.62, Ubuntu, Ryzen 9 5950X, 112 GB RAM (109,7 usabili), 2× Arc Pro B70 32 GB, driver `xe`.
 
 ## Cosa è cambiato rispetto alla versione precedente di questo doc
