@@ -121,6 +121,7 @@ cfg["args_written"] = list(args)
 cfg["user_args"] = user_args
 cfg["env"] = dict(cfg.get("env") or {}, HY4S_VRAM_EXPERTS_GB=vram)
 cfg["ui_vision_enabled"] = vision == "on"
+cfg["aliases"] = ["hy4", "local"]     # other model names the server answers to (like llama-server --alias)
 cfg["written_by"] = "run-hy4.sh"
 
 if plan == "1":

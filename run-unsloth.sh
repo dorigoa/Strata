@@ -43,6 +43,21 @@ case "$MODEL" in
     *) echo "Error: unknown model '$MODEL'" >&2; usage 1 ;;
 esac
 
+# Model aliases (like llama-server --alias): the server also answers to "qwen" and "local".
+# They live in the installed config, which Strata's installer writes on a quant's first launch:
+# for a quant launched for the first time they apply from its second launch on.
+INSTALLED=~/.local/share/strata/install/strata-unsloth-ud-${MODEL}.json
+if [[ -f "$INSTALLED" ]]; then
+    python3 - "$INSTALLED" <<'PY'
+import json, sys
+p = sys.argv[1]
+d = json.load(open(p))
+if d.get("aliases") != ["qwen", "local"]:
+    d["aliases"] = ["qwen", "local"]
+    json.dump(d, open(p, "w"), indent=1)
+PY
+fi
+
 exec /home/alvise/.local/bin/strata launch \
     --model-path "$MODEL_PATH" \
     --context 256k \
