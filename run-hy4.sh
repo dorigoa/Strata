@@ -28,9 +28,11 @@ Usage: $0 [--context 128k|256k] [--vision on|off] [--gpu <ids>] [--plan]
   --gpu       GPU ids (default: 0,1)
   --plan      show the config and what strata would do, change and start nothing
 
-Memory settings per context (main card VRAM: 256k needs ~4.5 GB more KV and workspace):
-  128k  HY4S_VRAM_EXPERTS_GB=15  --ram-experts-gb 61   (tested 2026-11-26/27)
-  256k  HY4S_VRAM_EXPERTS_GB=12  --ram-experts-gb 64
+Memory settings per context (main card = the one with the trunk, buffers and KV):
+  128k  HY4S_VRAM_EXPERTS_GB=15  --ram-experts-gb 61                          (tested 2026-11-26/27)
+  256k  HY4S_VRAM_EXPERTS_GB=14  --ram-experts-gb 64  --kv-host-above 262144
+        Above 131072 tokens the engine puts the sparse-attention KV (~3.6 GB at 256k) in host
+        RAM by default (sy_main.cpp: kv_host_above); --kv-host-above keeps it in VRAM.
 EOF
     exit "${1:-0}"
 }
@@ -52,8 +54,8 @@ while [[ $# -gt 0 ]]; do
 done
 
 case "$CONTEXT" in
-    128k) TOKENS=131072; VRAM_EXPERTS=15; RAM_EXPERTS=61.00; : "${VISION:=on}"  ;;
-    256k) TOKENS=262144; VRAM_EXPERTS=12; RAM_EXPERTS=64.00; : "${VISION:=off}" ;;
+    128k) TOKENS=131072; VRAM_EXPERTS=15; RAM_EXPERTS=61.00; KV_HOST_ABOVE="";     : "${VISION:=on}"  ;;
+    256k) TOKENS=262144; VRAM_EXPERTS=14; RAM_EXPERTS=64.00; KV_HOST_ABOVE=262144; : "${VISION:=off}" ;;
     *) echo "Error: --context must be 128k or 256k" >&2; usage 1 ;;
 esac
 case "$VISION" in
@@ -77,9 +79,9 @@ fi
 
 # Derive the config from the base and (unless --plan) install it, backing up a config this
 # script did not write (for example one the installer or the desktop app rewrote).
-python3 - "$BASE" "$INSTALLED" "$TOKENS" "$VISION" "$RAM_EXPERTS" "$VRAM_EXPERTS" "$PLAN" <<'PY'
+python3 - "$BASE" "$INSTALLED" "$TOKENS" "$VISION" "$RAM_EXPERTS" "$VRAM_EXPERTS" "$PLAN" "$KV_HOST_ABOVE" <<'PY'
 import json, os, sys, time
-base, installed, tokens, vision, ram, vram, plan = sys.argv[1:8]
+base, installed, tokens, vision, ram, vram, plan, kv_host_above = sys.argv[1:9]
 cfg = json.load(open(base))
 args = list(cfg["args"])
 
@@ -109,9 +111,14 @@ if vision == "on":
     i = args.index("--ram-experts-gb") if "--ram-experts-gb" in args else len(args)
     args[i:i] = ["--vision", vision_path]
 put("--ram-experts-gb", ram)
+user_args = ["--ram-experts-gb", ram]
+drop("--kv-host-above")
+if kv_host_above:
+    put("--kv-host-above", kv_host_above)
+    user_args += ["--kv-host-above", kv_host_above]
 cfg["args"] = args
 cfg["args_written"] = list(args)
-cfg["user_args"] = ["--ram-experts-gb", ram]
+cfg["user_args"] = user_args
 cfg["env"] = dict(cfg.get("env") or {}, HY4S_VRAM_EXPERTS_GB=vram)
 cfg["ui_vision_enabled"] = vision == "on"
 cfg["written_by"] = "run-hy4.sh"
@@ -140,6 +147,8 @@ PY
 
 PLAN_ARG=()
 [[ $PLAN -eq 1 ]] && PLAN_ARG=(--plan)
+EXTRA_SET=()
+[[ -n "$KV_HOST_ABOVE" ]] && EXTRA_SET=(--set kv-host-above="$KV_HOST_ABOVE")
 
 exec /home/alvise/.local/bin/strata launch \
     --family hy4-flash \
@@ -159,4 +168,5 @@ exec /home/alvise/.local/bin/strata launch \
     --set HY4S_VRAM_EXPERTS_GB="$VRAM_EXPERTS" \
     --set HY4S_GRAPH=0 \
     --set UR_L0_USM_RESIDENT=1 \
+    "${EXTRA_SET[@]}" \
     "${PLAN_ARG[@]}"
