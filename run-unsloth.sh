@@ -19,11 +19,19 @@ EOF
 
 MODEL=""
 GPU="0,1"
+CTX="256k"
+HOST="192.168.1.200"
+PORT="8000"
+MTP="on"
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --model) MODEL="$2"; shift 2 ;;
-        --gpu)   GPU="$2";   shift 2 ;;
+        --model)   MODEL="$2"; shift 2 ;;
+        --gpu)     GPU="$2";   shift 2 ;;
+        --context) CTX="$2"; shift 2 ;;
+        --host)    HOST="$2";   shift 2 ;;
+        --port)    PORT="$2";   shift 2 ;;
+        --no-mtp)  MTP="off"  shift 1 ;;
         -h|--help) usage ;;
         *) echo "Unknown option: $1" >&2; usage 1 ;;
     esac
@@ -60,17 +68,17 @@ fi
 
 exec /home/alvise/.local/bin/strata launch \
     --model-path "$MODEL_PATH" \
-    --context 256k \
+    --context "$CTX" \
     --kv int8 \
     --vision off \
     --parallel 1 \
     --gpu "$GPU" \
     --access lan \
-    --port 8000 \
+    --port "$PORT" \
     --no-tui \
     --no-api-key \
-    --mtp on \
-    --listen 192.168.1.200 \
+    --mtp "$MTP" \
+    --listen "$HOST" \
     --draft-vocab en \
     --drafting "$DRAFTING" \
     --set STRATA_PIPELINE_AUTO=0 \
